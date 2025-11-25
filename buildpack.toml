@@ -1,0 +1,8 @@
+[buildpack]
+name = "Anubis"
+
+  [publish.Ignore]
+  files = [
+    "dev/*.*",
+    ".gitignore"
+  ]

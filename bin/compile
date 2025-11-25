@@ -1,0 +1,53 @@
+#!/bin/bash
+# usage: bin/compile <build-dir> <cache-dir> <env-dir>
+
+set -eo pipefail
+
+BUILD_DIR=${1:-}
+CACHE_DIR=${2:-}
+ENV_DIR=${3:-}
+buildpack="$(cd -P "$(dirname "$0")" && pwd)"
+
+source "${buildpack}/common.sh"
+
+if [ -n "$BUILDPACK_DEBUG" ]; then
+  set -x
+fi
+
+ANUBIS_PATH="$BUILD_DIR/anubis"
+TMP_PATH="$BUILD_DIR/tmp"
+mkdir -p "${BUILD_DIR}/bin" "${CACHE_DIR}/dist" "${TMP_PATH}"
+export PATH="$BUILD_DIR/bin:$PATH"
+
+STACK="${STACK:-scalingo-24}"
+
+start "Install Anubis"
+
+if [[ -f "$ENV_DIR/ANUBIS_VERSION" ]]; then
+  ANUBIS_VERSION=$(cat "$ENV_DIR/ANUBIS_VERSION")
+else
+  ANUBIS_VERSION="latest"
+fi
+
+if [[ $ANUBIS_VERSION == "latest" ]]; then
+  ANUBIS_VERSION=$(fetch_github_latest_release "${TMP_PATH}" "TecharoHQ/anubis")
+fi
+
+# https://anubis.techaro.lol/docs/admin/native-install
+if [ ! -d "${ANUBIS_PATH}" ]; then
+  if [[ -n "${ANUBIS_VERSION}" ]]; then
+    fetch_anubis_dist "${ANUBIS_VERSION}" "${TMP_PATH}" | indent
+    mv "${TMP_PATH}/anubis-${ANUBIS_VERSION}" "${ANUBIS_PATH}"
+  fi
+else
+  warn "Anubis already installed"
+fi
+info "Using anubis version: ${ANUBIS_VERSION}" | indent
+
+step "Copy optional custom policies"
+cp "${BUILD_DIR}/*.yaml" "${ANUBIS_PATH}/data/*.yaml"
+
+step "Cleaning up tmp files"
+rm -rf "${TMP_PATH}"
+
+finished
